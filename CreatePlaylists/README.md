@@ -1,5 +1,11 @@
 
-Given a MP3 source dir, the program create, for each dir, a M3U file w/ all the MP3s found inside it. Child dirs, inside each dir found in the given MP3s dir, will be scan and its MP3s will be added to the main dir M3U file.
+
+Pre-req:
+    $python.exe -m pip install tinytag
+
+
+Description:
+ - given a MP3 source dir, the program create, for each dir, a M3U file w/ all the MP3s found inside it. Child dirs, inside each dir found in the given MP3s dir, will be scan and its MP3s will be added to the main dir M3U file.
 
    - dealing w/ dir inside dirs. I.e., f.i., the following dir tree:
      Home  

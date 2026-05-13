@@ -44,12 +44,51 @@ import subprocess
 import shlex
 
 
+
+####################################################################################################
+#
+# Sanitizes the genre name to be used as a filename. It removes leading/trailing spaces and quotes,
+# replaces slashes with underscores, and converts the name to lowercase. If the resulting name is 
+# not empty and does not start with an underscore, it prepends an underscore to the name.
+# This is done to ensure that the genre name can be safely used as a filename and to avoid issues 
+# with special characters.
+#
+def sanitize_genre(genre):
+    name = genre.strip().strip('"\'')
+    name = name.replace('/', '_').replace('\\', '_').lower()
+
+    if name and not name.startswith("_"):
+        name = "_" + name
+
+    return name
+
+
+####################################################################################################
+#
+# Writes the genre playlists to the source dir. Each genre playlist is named as "genre.m3u" 
+# and contains the tracks of that genre.
+#
+def write_genre_playlists(genre_playlists_dir, genre_playlists, encode='utf'):
+    if not genre_playlists:
+        return
+
+    os.makedirs(genre_playlists_dir, exist_ok=True)
+
+    for genre in sorted(genre_playlists):
+        playlist_path = os.path.join(genre_playlists_dir, genre + '.m3u')
+        with open(playlist_path, 'w', encoding=encode) as genre_file:
+            genre_file.writelines('#EXTM3U\n')
+            for relpath, duration, title in genre_playlists[genre]:
+                genre_file.writelines('#EXTINF:' + str(duration) + ',' + title + '\n')
+                genre_file.writelines("..\\" + relpath + '\n')
+
+
 ####################################################################################################
 #
 # Will process the given source dir and tries to create a MP3 playlist for each dir it finds
 # inside the given source dir.
 #
-def processDir(src, ident = '', dirname = '', m3ufile = ''):
+def processDir(src, srcroot, genre_playlists, ident = '', dirname = '', m3ufile = ''):
 
     print('Processing ' + src + '. [DirName: '+dirname+', M3UFile: '+m3ufile+']')
 
@@ -76,8 +115,8 @@ def processDir(src, ident = '', dirname = '', m3ufile = ''):
 
                 duration = int(tag.duration) + 1
 
-                print(ident + '  Track artist: \"%s\". Song name: \"%s\". [%i secs]' 
-                        % (tag.artist, tag.title, duration))
+                print(ident + '  Track artist: \"%s\". Song name: \"%s\". Genre: \"%s\" [%i secs]' 
+                        % (tag.artist, tag.title, tag.genre, duration))
 
                 if(m3ufile != ''): 
                     # artist file exists?
@@ -91,6 +130,12 @@ def processDir(src, ident = '', dirname = '', m3ufile = ''):
                         artistm3ufile.writelines(dirname + '\\' + file + '\n')
                         artistm3ufile.flush()
                         artistm3ufile.close()
+
+                if tag.genre:
+                    relpath = os.path.relpath(srcname, srcroot).replace('/', '\\')
+                    genres = [sanitize_genre(g) for g in tag.genre.split(',') if g.strip()]
+                    for genre in genres:
+                        genre_playlists.setdefault(genre, []).append((relpath, duration, tag.title or file))
 
             #else: # not a MP3 file...
                 #print(ident + srcname + ' [FILE NOT PROCESSED]')
@@ -117,10 +162,7 @@ def processDir(src, ident = '', dirname = '', m3ufile = ''):
             dirname_to_send = (file) if (dirname == '') else (dirname + '\\' + file)
 
             # processing the "inside" dir contents using the artistm3u file...
-            processDir(srcname, ident + '    ', dirname_to_send, artistm3u)
-
-            # processing the "inside" dir contents with possible M3U file creation ...
-            processDir(srcname, ident + '        ')
+            processDir(srcname, srcroot, genre_playlists, ident + '    ', dirname_to_send, artistm3u)
 		
 		
     return
@@ -145,5 +187,9 @@ print(args)
 
 
 for src in args.srcdir:
-    processDir(src)
+    src = os.path.abspath(src)
+    genre_playlists = {}
+    processDir(src, src, genre_playlists)
+    write_genre_playlists(src + "\\_genre_playlists", genre_playlists)
+
 
